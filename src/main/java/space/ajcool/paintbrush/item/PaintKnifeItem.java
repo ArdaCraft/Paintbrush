@@ -32,6 +32,7 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.World;
 import space.ajcool.paintbrush.Paintbrush;
 import space.ajcool.paintbrush.config.PaintbrushConfig;
+import net.minecraft.state.property.BooleanProperty;
 
 import static space.ajcool.paintbrush.Paintbrush.PAINT_KNIFE_ITEM;
 
@@ -62,7 +63,10 @@ public class PaintKnifeItem extends Item {
      * @param delta     the change amount: 1 to increment, -1 to decrement, 0 for special operations
      */
     public static LayerChangeResult changeBlockLayer(PlayerEntity player, BlockPos pos, Direction direction, int delta) {
-        if (Screen.hasControlDown()) {
+        // Fennia: Alt Down for Toggling Offset_Toggle
+        if (delta < 0 && Screen.hasAltDown()) {
+            delta = 0;
+        } else if (delta > 0 && Screen.hasControlDown()) {
             pos = pos.offset(direction);
         }
 
@@ -111,8 +115,37 @@ public class PaintKnifeItem extends Item {
     private static LayerChange resolveLayerChange(World world, BlockState state, BlockPos pos, Direction direction, int delta) {
         var layerProp = getLayerProperty(state);
 
+        // Fennia: Toggle Offset_Toggle
+        if (delta == 0) {
+            var property = state.getBlock().getStateManager().getProperty("offset_toggle");
+            if (property instanceof BooleanProperty offsetToggle) {
+                return new LayerChange(pos, state.with(offsetToggle, !state.get(offsetToggle)));
+            }
+            return null;
+        }
+
         if (layerProp != null) {
             var value = state.get(layerProp);
+
+            // Layer Rollover
+            if (!layerProp.getName().equals("level")
+                    && layerProp.getValues().contains(1)
+                    && layerProp.getValues().contains(8)
+                    && state.getBlock().getStateManager().getProperty("offset_toggle")
+                    instanceof BooleanProperty offsetToggle) {
+                boolean offsetEnabled = state.get(offsetToggle);
+
+                if (delta < 0 && value == 1) {
+                    if (offsetEnabled) {
+                        return null;
+                    }
+                    return new LayerChange(pos, state.with(offsetToggle, true).with(layerProp, 8));
+                }
+
+                if (delta > 0 && value == 8 && offsetEnabled) {
+                    return new LayerChange(pos, state.with(offsetToggle, false).with(layerProp, 1));
+                }
+            }
 
             if (delta > 0
                     && value >= maxValue(layerProp)
@@ -153,8 +186,6 @@ public class PaintKnifeItem extends Item {
         if (delta > 0) {
             return appendLayerBlock(world, state, family, pos, direction);
         }
-
-        if (delta == 0) return null;
 
         var newState = buildLayerState(family, direction, -1);
         return newState == null ? null : new LayerChange(pos, newState);
