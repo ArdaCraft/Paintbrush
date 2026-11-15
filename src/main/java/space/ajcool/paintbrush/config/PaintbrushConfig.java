@@ -44,6 +44,10 @@ public class PaintbrushConfig {
     /** Number of layer transitions attempted per Paint Knife click. */
     public static int PAINTKNIFE_LAYER_STEP = 1;
 
+    public static final int MAX_PAINTKNIFE_SIZE = 5;
+    /** Size of the area lowered per click. Size 1 edits a single block. */
+    public static int PAINTKNIFE_SIZE = 1;
+
     /** Whether foliage-like blocks should be filtered (invisible to targeting and painting). */
     public static boolean FILTER_FOLIAGE = false;
 
@@ -71,6 +75,7 @@ public class PaintbrushConfig {
             PAINTKNIFE_FULL_BLOCKS = parseFullBlockMode(data.paintknifeFullBlocks, data.paintknifeAllowFullBlocks);
             PAINTKNIFE_DEBUG = data.paintknifeDebug;
             PAINTKNIFE_LAYER_STEP = Math.max(1, Math.min(MAX_PAINTKNIFE_LAYER_STEP, data.paintknifeLayerStep));
+            PAINTKNIFE_SIZE = Math.max(1, Math.min(MAX_PAINTKNIFE_SIZE, data.paintknifeSize));
             FILTER_FOLIAGE = data.filterFoliage;
             DISABLE_BLOCK_TOGGLES = data.disableBlockToggles;
             PAINTKNIFE_HEIGHT_PROPERTIES = data.paintknifeHeightProperties == null
@@ -82,6 +87,7 @@ public class PaintbrushConfig {
             PAINTKNIFE_FULL_BLOCKS = FullBlockMode.PARTIAL;
             PAINTKNIFE_DEBUG = false;
             PAINTKNIFE_LAYER_STEP = 1;
+            PAINTKNIFE_SIZE = 1;
             FILTER_FOLIAGE = false;
             DISABLE_BLOCK_TOGGLES = true;
             PAINTKNIFE_HEIGHT_PROPERTIES = DEFAULT_PAINTKNIFE_HEIGHT_PROPERTIES;
@@ -125,6 +131,7 @@ public class PaintbrushConfig {
         data.paintknifeFullBlocks = PAINTKNIFE_FULL_BLOCKS.name();
         data.paintknifeDebug = PAINTKNIFE_DEBUG;
         data.paintknifeLayerStep = PAINTKNIFE_LAYER_STEP;
+        data.paintknifeSize = PAINTKNIFE_SIZE;
         data.filterFoliage = FILTER_FOLIAGE;
         data.disableBlockToggles = DISABLE_BLOCK_TOGGLES;
         data.paintknifeHeightProperties = PAINTKNIFE_HEIGHT_PROPERTIES;
@@ -159,6 +166,8 @@ public class PaintbrushConfig {
         boolean paintknifeDebug = false;
 
         int paintknifeLayerStep = 1;
+
+        int paintknifeSize = 1;
 
         /** Whether foliage filtering is enabled. */
         boolean filterFoliage = false;

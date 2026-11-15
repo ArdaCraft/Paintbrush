@@ -96,6 +96,7 @@ public class PaintbrushClient implements ClientModInitializer {
             dispatcher.register(ClientCommandManager.literal("paintknife")
                     .executes(this::givePaintKnife)
                     .then(paintKnifeStepCommand())
+                    .then(paintKnifeSizeCommand())
                     .then(ClientCommandManager.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommandManager.literal("delete")
@@ -117,6 +118,7 @@ public class PaintbrushClient implements ClientModInitializer {
             dispatcher.register(ClientCommandManager.literal("pk")
                     .executes(this::givePaintKnife)
                     .then(paintKnifeStepCommand())
+                    .then(paintKnifeSizeCommand())
                     .then(ClientCommandManager.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommandManager.literal("delete")
@@ -451,6 +453,7 @@ public class PaintbrushClient implements ClientModInitializer {
         sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_fullblocks"), PaintbrushConfig.PAINTKNIFE_FULL_BLOCKS.name());
         sendToggleMessage(player, settingLabel("paintbrush.setting.paintknife_debug"), PaintbrushConfig.PAINTKNIFE_DEBUG);
         sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_step"), String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
+        sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_size"), String.valueOf(PaintbrushConfig.PAINTKNIFE_SIZE));
     }
 
     /**
@@ -517,6 +520,27 @@ public class PaintbrushClient implements ClientModInitializer {
         sendValueMessage(context.getSource().getPlayer(),
                 settingLabel("paintbrush.setting.paintknife_step"),
                 String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Registers the area size command for lowering layers. */
+    private LiteralArgumentBuilder<FabricClientCommandSource> paintKnifeSizeCommand() {
+        return ClientCommandManager.literal("size")
+                .executes(this::showPaintKnifeSize)
+                .then(ClientCommandManager.argument("amount",
+                                IntegerArgumentType.integer(1, PaintbrushConfig.MAX_PAINTKNIFE_SIZE))
+                        .executes(context -> {
+                            PaintbrushConfig.PAINTKNIFE_SIZE =
+                                    IntegerArgumentType.getInteger(context, "amount");
+                            PaintbrushConfig.save();
+                            return showPaintKnifeSize(context);
+                        }));
+    }
+
+    private int showPaintKnifeSize(CommandContext<FabricClientCommandSource> context) {
+        sendValueMessage(context.getSource().getPlayer(),
+                settingLabel("paintbrush.setting.paintknife_size"),
+                String.valueOf(PaintbrushConfig.PAINTKNIFE_SIZE));
         return Command.SINGLE_SUCCESS;
     }
 

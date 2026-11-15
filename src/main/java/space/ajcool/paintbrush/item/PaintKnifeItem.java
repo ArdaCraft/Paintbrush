@@ -35,6 +35,11 @@ import space.ajcool.paintbrush.config.PaintbrushConfig;
 import net.minecraft.state.property.BooleanProperty;
 import space.ajcool.paintbrush.state.PaintbrushKeys;
 import static space.ajcool.paintbrush.Paintbrush.PAINT_KNIFE_ITEM;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.text.Text;
 
 /**
  * The Paint Knife item implementation.
@@ -83,6 +88,13 @@ public class PaintKnifeItem extends Item {
         }
 
         var world = player.getWorld();
+        // Apply the area size to regular layer clicks in either direction.
+        // Ctrl + right-click still uses the single adjacent-block target.
+        if (delta != 0 && !editHeight && !editShape
+                && PaintbrushConfig.PAINTKNIFE_SIZE > 1
+                && (delta < 0 || !Screen.hasControlDown())) {
+            return changeLayerArea(player, world, pos, direction, delta);
+        }
         var blockState = world.getBlockState(pos);
 
         LayerChange change;
@@ -109,18 +121,63 @@ public class PaintKnifeItem extends Item {
             return LayerChangeResult.outOfBounds(resolvedPos, resolvedState);
         }
 
-        var packetBuffer = PacketByteBufs.create();
-
-        packetBuffer.writeInt(1);
-        packetBuffer.writeBlockPos(resolvedPos);
-        packetBuffer.writeNbt(NbtHelper.fromBlockState(resolvedState));
-
-        ClientPlayNetworking.send(Paintbrush.SET_BLOCK_PACKET_ID, packetBuffer);
-
-        player.playSound(SoundEvents.ITEM_AXE_STRIP, SoundCategory.BLOCKS, .5F, 1.0F);
-        return LayerChangeResult.sent(resolvedPos, resolvedState);
+        return sendLayerChanges(player, List.of(change));
     }
 
+    /** Displays the client's current area size beside the Paint Knife name. */
+    @Override
+    @Environment(EnvType.CLIENT)
+    public Text getName(ItemStack stack) {
+        return super.getName(stack).copy()
+                .append(" (" + PaintbrushConfig.PAINTKNIFE_SIZE + ")");
+    }
+
+    /**
+     * Lowers each eligible layered block from its own current state.
+     * Sends all resulting changes together as one WorldEdit operation.
+     */
+    private static LayerChangeResult changeLayerArea(PlayerEntity player, World world,
+                                                    BlockPos center, Direction direction, int delta) {
+        var changes = new ArrayList<LayerChange>();
+
+        for (var pos : PaintbrushVolume.collect(world, center, PaintbrushConfig.PAINTKNIFE_SIZE)) {
+            if (!PaintbrushVolume.isPaintable(world, pos)) {
+                continue;
+            }
+
+            var state = world.getBlockState(pos);
+            if (getLayerProperty(state) == null) {
+                continue;
+            }
+
+            var change = resolveLayerSteps(world, state, pos, direction, delta);
+            // Area edits only modify blocks inside the sphere that already have layers.
+            if (change != null && change.pos().equals(pos) && !change.state().equals(state)) {
+                changes.add(change);
+            }
+        }
+
+        return changes.isEmpty()
+                ? LayerChangeResult.noTarget(center, null)
+                : sendLayerChanges(player, changes);
+    }
+
+    /** Sends a nonempty batch using the shared Paintbrush block update packet. */
+    private static LayerChangeResult sendLayerChanges(PlayerEntity player, List<LayerChange> changes) {
+        var packetBuffer = PacketByteBufs.create();
+        packetBuffer.writeInt(changes.size());
+
+        for (var change : changes) {
+            packetBuffer.writeBlockPos(change.pos());
+            packetBuffer.writeNbt(NbtHelper.fromBlockState(change.state()));
+        }
+
+        ClientPlayNetworking.send(Paintbrush.SET_BLOCK_PACKET_ID, packetBuffer);
+        player.playSound(SoundEvents.ITEM_AXE_STRIP, SoundCategory.BLOCKS, .5F, 1.0F);
+
+        var first = changes.get(0);
+        return LayerChangeResult.sent(first.pos(), first.state());
+    }
 
     /**
      * Steps the first configured height property that exists on this block and

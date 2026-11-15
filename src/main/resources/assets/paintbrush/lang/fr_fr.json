@@ -33,5 +33,6 @@
   "key.paintbrush.filter_foliage": "Activer le filtrage de la verdure",
   "category.paintbrush": "Pinceau",
   "key.paintbrush.edit_height": "Couteau à peindre: Modifier la hauteur",
-  "key.paintbrush.edit_shape": "Couteau à peindre: Modifier la forme/aléatoire"
+  "key.paintbrush.edit_shape": "Couteau à peindre: Modifier la forme/aléatoire",
+  "paintbrush.setting.paintknife_size": "Taille de la zone de découpe"
 }
