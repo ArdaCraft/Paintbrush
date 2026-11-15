@@ -48,6 +48,8 @@ import space.ajcool.paintbrush.tokenizer.TokenRegistry;
 import static space.ajcool.paintbrush.Paintbrush.*;
 import static space.ajcool.paintbrush.item.PaintKnifeItem.changeBlockLayer;
 import static space.ajcool.paintbrush.item.PaintKnifeItem.reportDebugResult;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 /**
  * Client-side mod initialization for Paintbrush.
@@ -93,6 +95,7 @@ public class PaintbrushClient implements ClientModInitializer {
             configureClientCommand("pb", dispatcher);
             dispatcher.register(ClientCommandManager.literal("paintknife")
                     .executes(this::givePaintKnife)
+                    .then(paintKnifeStepCommand())
                     .then(ClientCommandManager.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommandManager.literal("delete")
@@ -113,6 +116,7 @@ public class PaintbrushClient implements ClientModInitializer {
                             .executes(this::togglePaintKnifeDebug)));
             dispatcher.register(ClientCommandManager.literal("pk")
                     .executes(this::givePaintKnife)
+                    .then(paintKnifeStepCommand())
                     .then(ClientCommandManager.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommandManager.literal("delete")
@@ -446,6 +450,7 @@ public class PaintbrushClient implements ClientModInitializer {
         sendToggleMessage(player, settingLabel("paintbrush.setting.paintknife_append"), PaintbrushConfig.PAINTKNIFE_ALLOW_APPEND);
         sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_fullblocks"), PaintbrushConfig.PAINTKNIFE_FULL_BLOCKS.name());
         sendToggleMessage(player, settingLabel("paintbrush.setting.paintknife_debug"), PaintbrushConfig.PAINTKNIFE_DEBUG);
+        sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_step"), String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
     }
 
     /**
@@ -488,6 +493,30 @@ public class PaintbrushClient implements ClientModInitializer {
             sendToggleMessage(player, settingLabel("paintbrush.setting.brush_debug"), debug);
         }
 
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * Registers the command that reads or sets the number of layer steps per click.
+     * The value is saved in the client config.
+     */
+    private LiteralArgumentBuilder<FabricClientCommandSource> paintKnifeStepCommand() {
+        return ClientCommandManager.literal("step")
+                .executes(this::showPaintKnifeLayerStep)
+                .then(ClientCommandManager.argument("amount",
+                                IntegerArgumentType.integer(1, PaintbrushConfig.MAX_PAINTKNIFE_LAYER_STEP))
+                        .executes(context -> {
+                            PaintbrushConfig.PAINTKNIFE_LAYER_STEP =
+                                    IntegerArgumentType.getInteger(context, "amount");
+                            PaintbrushConfig.save();
+                            return showPaintKnifeLayerStep(context);
+                        }));
+    }
+
+    private int showPaintKnifeLayerStep(CommandContext<FabricClientCommandSource> context) {
+        sendValueMessage(context.getSource().getPlayer(),
+                settingLabel("paintbrush.setting.paintknife_step"),
+                String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
         return Command.SINGLE_SUCCESS;
     }
 

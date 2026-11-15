@@ -91,7 +91,7 @@ public class PaintKnifeItem extends Item {
         } else if (editShape) {
             change = cycleShapeOrRandom(blockState, pos, delta);
         } else {
-            change = resolveLayerChange(world, blockState, pos, direction, delta);
+            change = resolveLayerSteps(world, blockState, pos, direction, delta);
         }
 
         if (change == null) {
@@ -190,6 +190,35 @@ public class PaintKnifeItem extends Item {
         int currentIndex = heights.indexOf(state.get(property));
         int nextIndex = Math.floorMod(currentIndex + Integer.signum(delta), heights.size());
         return state.with(property, heights.get(nextIndex));
+    }
+
+    /**
+     * Resolves layer edits one transition at a time so offset rollover still applies.
+     * Returns the last reachable state for a single block update. A click may append
+     * a layer if its first transition does so. Later transitions stop at the boundary
+     * of the clicked block. A delta of zero resolves a single direct offset toggle.
+     */
+    private static LayerChange resolveLayerSteps(World world, BlockState state, BlockPos pos,
+                                                 Direction direction, int delta) {
+        var change = resolveLayerChange(world, state, pos, direction, delta);
+        if (delta == 0 || change == null) {
+            return change;
+        }
+
+        for (int step = 1; step < PaintbrushConfig.PAINTKNIFE_LAYER_STEP; step++) {
+            if (!change.pos().equals(pos) || change.state().isAir()) {
+                break;
+            }
+
+            var next = resolveLayerChange(world, change.state(), pos, direction, delta);
+            if (next == null || !next.pos().equals(pos) || next.state().equals(change.state())) {
+                break;
+            }
+
+            change = next;
+        }
+
+        return change;
     }
 
     /**
