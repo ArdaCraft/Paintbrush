@@ -45,6 +45,14 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
   The `paintknifeHeightProperties` setting accepts comma-separated property names and 
   defaults to `height`.
 
+### Hold "Z/Y":
+- With a **paint knife** and left-click to step backward, or right-click to step
+  forward, through the clicked block's allowed `shape` or `random` values.
+  The cycle wraps at both ends and supports named shapes such as `inner_left`.
+- If the block has no cyclable `shape`, the same shortcut switches its `random`
+  property between `1` and `2`, provided the block supports both values.
+  This means it ignores 0 or 3!
+- Rebind **Paint Knife: Edit shape / variant** in Minecraft's Controls menu.
 
 ### Paint knife commands
 

@@ -23,6 +23,9 @@ public final class PaintbrushKeys {
     /** Rebindable modifier for stepping block height while clicking with the Paint Knife. */
     private static KeyBinding editHeight;
 
+    /** Rebindable modifier for stepping block shape/random while clicking with the Paint Knife. */
+    private static KeyBinding editShape;
+
     /**
      * Private constructor to prevent instantiation.
      */
@@ -48,6 +51,13 @@ public final class PaintbrushKeys {
                 "category." + Paintbrush.ModID
         ));
 
+        editShape = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.paintbrush.edit_shape",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_Y,
+                "category." + Paintbrush.ModID
+        ));
+
         ClientTickEvents.END_CLIENT_TICK.register(client ->
         {
             while (filterFoliage.wasPressed()) {
@@ -57,7 +67,12 @@ public final class PaintbrushKeys {
         });
     }
 
+
+    /** Returns whether the player is holding the height modifier. */
     public static boolean isEditHeightHeld() {
         return editHeight != null && editHeight.isPressed();
     }
+    /** Returns whether the player is holding the shape and variant modifier. */
+    public static boolean isEditShapeHeld() { return editShape != null && editShape.isPressed();}
+
 }
