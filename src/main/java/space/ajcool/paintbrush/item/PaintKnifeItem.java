@@ -32,7 +32,8 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.World;
 import space.ajcool.paintbrush.Paintbrush;
 import space.ajcool.paintbrush.config.PaintbrushConfig;
-
+import net.minecraft.state.property.BooleanProperty;
+import space.ajcool.paintbrush.state.PaintbrushKeys;
 import static space.ajcool.paintbrush.Paintbrush.PAINT_KNIFE_ITEM;
 
 /**
@@ -54,21 +55,33 @@ public class PaintKnifeItem extends Item {
     /**
      * Changes the layer property of a block at the given position.
      * Supports incrementing/decrementing layer values, swapping to family roots, appending layers, or deleting blocks.
+     * Incrementing/decrementing layer values wraps with offset_toggle when limit reached if possible.
      * When Ctrl is held, targets the adjacent block in the given direction.
+     * Holding the Edit Height binding (X by default) steps through the clicked block's height values.
+     * Alt + left-click flips the offset at the current layer.
      *
      * @param player    the player performing the action
      * @param pos       the block position to modify
      * @param direction the direction clicked, used for appending/deleting and Ctrl-offset
-     * @param delta     the change amount: 1 to increment, -1 to decrement, 0 for special operations
+     * @param delta     delta the click direction: -1 for left-click, 1 for right-click.
+     *                  A delta of 0 requests an offset toggle.
+     *  @return the outcome of the requested block state change
      */
     public static LayerChangeResult changeBlockLayer(PlayerEntity player, BlockPos pos, Direction direction, int delta) {
-        if (Screen.hasControlDown()) {
+
+        boolean editHeight = delta != 0 && PaintbrushKeys.isEditHeightHeld();
+
+        if (!editHeight && delta < 0 && Screen.hasAltDown()) {
+            delta = 0;
+        } else if (!editHeight && delta > 0 && Screen.hasControlDown()) {
             pos = pos.offset(direction);
         }
 
         var world = player.getWorld();
         var blockState = world.getBlockState(pos);
-        var change = resolveLayerChange(world, blockState, pos, direction, delta);
+        var change = editHeight
+                ? cycleHeight(blockState, pos, delta)
+                : resolveLayerChange(world, blockState, pos, direction, delta);
 
         if (change == null) {
             return LayerChangeResult.noTarget(pos, null);
@@ -97,9 +110,47 @@ public class PaintKnifeItem extends Item {
         return LayerChangeResult.sent(resolvedPos, resolvedState);
     }
 
+
+    /**
+     * Steps the first configured height property that exists on this block and
+     * has more than one allowed value. Property names are checked in config order.
+     * Returns {@code null} when the clicked block has no matching property.
+     */
+    private static LayerChange cycleHeight(BlockState state, BlockPos pos, int delta) {
+        var stateManager = state.getBlock().getStateManager();
+
+        for (String name : PaintbrushConfig.PAINTKNIFE_HEIGHT_PROPERTIES.split(",")) {
+            var property = stateManager.getProperty(name.trim());
+            if (property != null && property.getValues().size() > 1) {
+                return new LayerChange(pos, stepHeightProperty(state, property, delta));
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Steps through the property's allowed values, wrapping at either end.
+     * Integer heights use ascending numeric order. Other property types use the
+     * order supplied by the property. All other block properties are preserved.
+     */
+    private static <T extends Comparable<T>> BlockState stepHeightProperty(
+            BlockState state, Property<T> property, int delta) {
+        var heights = new java.util.ArrayList<>(property.getValues());
+
+        if (property instanceof IntProperty) {
+            heights.sort(java.util.Comparator.naturalOrder());
+        }
+
+        int currentIndex = heights.indexOf(state.get(property));
+        int nextIndex = Math.floorMod(currentIndex + Integer.signum(delta), heights.size());
+        return state.with(property, heights.get(nextIndex));
+    }
+
     /**
      * Resolves what layer change should be applied to the block at the given position.
      * Handles conversion between layered and full blocks, and respects configuration settings.
+     * Includes Rollover at layer limits
      *
      * @param world     the world containing the block
      * @param state     the current block state
@@ -111,8 +162,37 @@ public class PaintKnifeItem extends Item {
     private static LayerChange resolveLayerChange(World world, BlockState state, BlockPos pos, Direction direction, int delta) {
         var layerProp = getLayerProperty(state);
 
+        // Handle the direct offset toggle before layer edits so Alt + left-click
+        if (delta == 0) {
+            var property = state.getBlock().getStateManager().getProperty("offset_toggle");
+            if (property instanceof BooleanProperty offsetToggle) {
+                return new LayerChange(pos, state.with(offsetToggle, !state.get(offsetToggle)));
+            }
+            return null;
+        }
+
         if (layerProp != null) {
             var value = state.get(layerProp);
+
+            // Layer Rollover
+            if (!layerProp.getName().equals("level")
+                    && layerProp.getValues().contains(1)
+                    && layerProp.getValues().contains(8)
+                    && state.getBlock().getStateManager().getProperty("offset_toggle")
+                    instanceof BooleanProperty offsetToggle) {
+                boolean offsetEnabled = state.get(offsetToggle);
+
+                if (delta < 0 && value == 1) {
+                    if (offsetEnabled) {
+                        return null;
+                    }
+                    return new LayerChange(pos, state.with(offsetToggle, true).with(layerProp, 8));
+                }
+
+                if (delta > 0 && value == 8 && offsetEnabled) {
+                    return new LayerChange(pos, state.with(offsetToggle, false).with(layerProp, 1));
+                }
+            }
 
             if (delta > 0
                     && value >= maxValue(layerProp)
@@ -153,8 +233,6 @@ public class PaintKnifeItem extends Item {
         if (delta > 0) {
             return appendLayerBlock(world, state, family, pos, direction);
         }
-
-        if (delta == 0) return null;
 
         var newState = buildLayerState(family, direction, -1);
         return newState == null ? null : new LayerChange(pos, newState);

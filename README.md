@@ -12,7 +12,12 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 ### Primary click:
 
 - With a **paintbrush** to copy the targeted block's material to the **paintbrush**.
-- With a **paint knife** will decrease the layer of a targeted block if it has layer properties.
+- With a **paint knife** will decrease the layer of a targeted block if it has layer
+  properties. On compatible layered blocks that have offset_toggle (e.g. plants), 
+  lowering past layer 1 enables the offset and resumes at layer 8. Lowering stops at layer
+  1 with the offset enabled.
+  Raising past layer 8 with the offset enabled returns to layer 1 and turns
+  the offset off.
 - With a **paint knife** on a layer-1 block will remove it when paint knife deletion is enabled.
 
 ### Secondary click:
@@ -26,6 +31,20 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 
 - With a **paintbrush** while selecting a material to select in strict mode. All painted blocks will be an exact copy.
 - With a **paint knife** will change layers for a block adjacent to the blockface targeted.
+
+### Hold "Left Alt":
+
+- With a **paint knife** on a plant with offset_toggle property, **Alt + left-click**
+  flips `offset_toggle` on the clicked block at its current layer.
+
+### Hold "X":
+
+- With a **paint knife** on a plant with height property, left click down one height, 
+  or right-click to step up. Height wraps through the block's allowed values. 
+  Rebind **Paint Knife: Edit height** in Controls. 
+  The `paintknifeHeightProperties` setting accepts comma-separated property names and 
+  defaults to `height`.
+
 
 ### Paint knife commands
 

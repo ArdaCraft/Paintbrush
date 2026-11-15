@@ -20,6 +20,9 @@ public final class PaintbrushKeys {
     /** Keybinding for toggling foliage filtering. */
     private static KeyBinding filterFoliage;
 
+    /** Rebindable modifier for stepping block height while clicking with the Paint Knife. */
+    private static KeyBinding editHeight;
+
     /**
      * Private constructor to prevent instantiation.
      */
@@ -38,6 +41,13 @@ public final class PaintbrushKeys {
                 "category." + Paintbrush.ModID
         ));
 
+        editHeight = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.paintbrush.edit_height",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_X,
+                "category." + Paintbrush.ModID
+        ));
+
         ClientTickEvents.END_CLIENT_TICK.register(client ->
         {
             while (filterFoliage.wasPressed()) {
@@ -45,5 +55,9 @@ public final class PaintbrushKeys {
                 PaintbrushConfig.save();
             }
         });
+    }
+
+    public static boolean isEditHeightHeld() {
+        return editHeight != null && editHeight.isPressed();
     }
 }

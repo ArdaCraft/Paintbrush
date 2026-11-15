@@ -30,5 +30,6 @@
   "paintbrush.settings.enabled": "%s enabled",
   "paintbrush.settings.value": "%s %s",
   "key.paintbrush.filter_foliage": "Toggle foliage filtering",
-  "category.paintbrush": "Paintbrush"
+  "category.paintbrush": "Paintbrush",
+  "key.paintbrush.edit_height": "Paint Knife: Edit height"
 }

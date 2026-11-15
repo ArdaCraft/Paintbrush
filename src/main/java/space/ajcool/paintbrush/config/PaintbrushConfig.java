@@ -44,6 +44,10 @@ public class PaintbrushConfig {
     /** Whether block activation should be suppressed while holding the paintbrush or paint knife. */
     public static boolean DISABLE_BLOCK_TOGGLES = true;
 
+    /** Comma-separated block property names checked in order when editing height. */
+    private static final String DEFAULT_PAINTKNIFE_HEIGHT_PROPERTIES = "height";
+    public static String PAINTKNIFE_HEIGHT_PROPERTIES = DEFAULT_PAINTKNIFE_HEIGHT_PROPERTIES;
+
     /**
      * Loads configuration from disk.
      * If the config file doesn't exist, defaults are used.
@@ -62,6 +66,9 @@ public class PaintbrushConfig {
             PAINTKNIFE_DEBUG = data.paintknifeDebug;
             FILTER_FOLIAGE = data.filterFoliage;
             DISABLE_BLOCK_TOGGLES = data.disableBlockToggles;
+            PAINTKNIFE_HEIGHT_PROPERTIES = data.paintknifeHeightProperties == null
+                    ? DEFAULT_PAINTKNIFE_HEIGHT_PROPERTIES
+                    : data.paintknifeHeightProperties;
         } catch (Exception e) {
             PAINTKNIFE_ALLOW_DELETE = false;
             PAINTKNIFE_ALLOW_APPEND = false;
@@ -69,6 +76,7 @@ public class PaintbrushConfig {
             PAINTKNIFE_DEBUG = false;
             FILTER_FOLIAGE = false;
             DISABLE_BLOCK_TOGGLES = true;
+            PAINTKNIFE_HEIGHT_PROPERTIES = DEFAULT_PAINTKNIFE_HEIGHT_PROPERTIES;
             Paintbrush.LOGGER.warn("Paintbrush - Could not load config from {}", CONFIG_PATH, e);
         }
     }
@@ -110,6 +118,7 @@ public class PaintbrushConfig {
         data.paintknifeDebug = PAINTKNIFE_DEBUG;
         data.filterFoliage = FILTER_FOLIAGE;
         data.disableBlockToggles = DISABLE_BLOCK_TOGGLES;
+        data.paintknifeHeightProperties = PAINTKNIFE_HEIGHT_PROPERTIES;
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
@@ -145,5 +154,8 @@ public class PaintbrushConfig {
 
         /** Whether block activation is disabled for paintbrush and paint knife use. */
         boolean disableBlockToggles = true;
+
+        String paintknifeHeightProperties = DEFAULT_PAINTKNIFE_HEIGHT_PROPERTIES;
+
     }
 }
