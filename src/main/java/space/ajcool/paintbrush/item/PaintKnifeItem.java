@@ -90,7 +90,7 @@ public class PaintKnifeItem extends Item {
         } else if (editShape) {
             change = cycleShapeOrRandom(blockState, pos, delta);
         } else {
-            change = resolveLayerChange(world, blockState, pos, direction, delta);
+            change = resolveLayerSteps(world, blockState, pos, direction, delta);
         }
 
         if (change == null) {
@@ -189,6 +189,41 @@ public class PaintKnifeItem extends Item {
         int currentIndex = values.indexOf(state.getValue(property));
         int nextIndex = Math.floorMod(currentIndex + Integer.signum(delta), values.size());
         return state.setValue(property, values.get(nextIndex));
+    }
+
+    /**
+     * Resolves layer edits one transition at a time, up to the configured layer step,
+     * so offset rollover still applies between steps. A click may append a layer if its
+     * first transition does so; later transitions stop at the boundary of the clicked block.
+     * A delta of zero resolves a single direct offset toggle.
+     *
+     * @param world     the world containing the block
+     * @param state     the current block state
+     * @param pos       the block position
+     * @param direction the direction of the click
+     * @param delta     the click direction, or 0 for an offset toggle
+     * @return the last reachable change, or null if no change is possible
+     */
+    private static LayerChange resolveLayerSteps(Level world, BlockState state, BlockPos pos, Direction direction, int delta) {
+        var change = resolveLayerChange(world, state, pos, direction, delta);
+        if (delta == 0 || change == null) {
+            return change;
+        }
+
+        for (int step = 1; step < PaintbrushConfig.PAINTKNIFE_LAYER_STEP; step++) {
+            if (!change.pos().equals(pos) || change.state().isAir()) {
+                break;
+            }
+
+            var next = resolveLayerChange(world, change.state(), pos, direction, delta);
+            if (next == null || !next.pos().equals(pos) || next.state().equals(change.state())) {
+                break;
+            }
+
+            change = next;
+        }
+
+        return change;
     }
 
     /**

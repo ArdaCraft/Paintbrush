@@ -62,6 +62,13 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 - `paintknife delete` or `pk delete` toggles layer-1 block deletion.
 - `paintknife append` or `pk append` toggles appending layer-1 slabs from full blocks.
 - `paintknife fullblocks` or `pk fullblocks` cycles full-block promotion mode between `ALL`, `PARTIAL`, and `NONE` (default `PARTIAL`); `paintknife fullblocks <all|partial|none>` or `pk fullblocks <all|partial|none>` sets it directly.
+- `/pk step <amount>` sets how many layer steps each Paint Knife click attempts.
+    For example, `/pk step 3` lowers by three steps on left-click and raises by
+    three on right-click. The command accepts `1–16` and **saves the value across
+    restarts**. 
+- Use `/pk step` to display it or `/pk step 1` to reset it.
+- Layer steps follow the offset rollover and stop at the last reachable state
+  when the block runs out of layers.
 
 ### Paintbrush filtering
 

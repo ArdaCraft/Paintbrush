@@ -4,6 +4,8 @@ import com.conquestrefabricated.core.item.family.FamilyRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
@@ -94,6 +96,7 @@ public class PaintbrushClient implements ClientModInitializer {
             configureClientCommand("pb", dispatcher);
             dispatcher.register(ClientCommands.literal("paintknife")
                     .executes(this::givePaintKnife)
+                    .then(paintKnifeStepCommand())
                     .then(ClientCommands.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommands.literal("delete")
@@ -114,6 +117,7 @@ public class PaintbrushClient implements ClientModInitializer {
                             .executes(this::togglePaintKnifeDebug)));
             dispatcher.register(ClientCommands.literal("pk")
                     .executes(this::givePaintKnife)
+                    .then(paintKnifeStepCommand())
                     .then(ClientCommands.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommands.literal("delete")
@@ -432,6 +436,7 @@ public class PaintbrushClient implements ClientModInitializer {
         sendToggleMessage(player, settingLabel("paintbrush.setting.paintknife_append"), PaintbrushConfig.PAINTKNIFE_ALLOW_APPEND);
         sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_fullblocks"), PaintbrushConfig.PAINTKNIFE_FULL_BLOCKS.name());
         sendToggleMessage(player, settingLabel("paintbrush.setting.paintknife_debug"), PaintbrushConfig.PAINTKNIFE_DEBUG);
+        sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_step"), String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
     }
 
     /**
@@ -484,6 +489,37 @@ public class PaintbrushClient implements ClientModInitializer {
     private int givePaintKnife(CommandContext<FabricClientCommandSource> context) {
         ClientPlayNetworking.send(new GivePaintKnifePayload());
 
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * Builds the {@code step} subcommand that reads or sets the number of layer steps per Paint Knife click.
+     * The value is saved in the client config.
+     *
+     * @return the step subcommand node
+     */
+    private LiteralArgumentBuilder<FabricClientCommandSource> paintKnifeStepCommand() {
+        return ClientCommands.literal("step")
+                .executes(this::showPaintKnifeLayerStep)
+                .then(ClientCommands.argument("amount", IntegerArgumentType.integer(1, PaintbrushConfig.MAX_PAINTKNIFE_LAYER_STEP))
+                        .executes(context -> {
+                            PaintbrushConfig.PAINTKNIFE_LAYER_STEP = IntegerArgumentType.getInteger(context, "amount");
+                            PaintbrushConfig.save();
+                            return showPaintKnifeLayerStep(context);
+                        }));
+    }
+
+    /**
+     * Shows the current Paint Knife layer step to the player.
+     *
+     * @param context the command context
+     * @return 1 if successful
+     */
+    @SuppressWarnings("SameReturnValue")
+    private int showPaintKnifeLayerStep(CommandContext<FabricClientCommandSource> context) {
+        sendValueMessage(context.getSource().getPlayer(),
+                settingLabel("paintbrush.setting.paintknife_step"),
+                String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
         return Command.SINGLE_SUCCESS;
     }
 
