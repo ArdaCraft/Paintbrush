@@ -12,7 +12,12 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 ### Primary click:
 
 - With a **paintbrush** to copy the targeted block's material to the **paintbrush**.
-- With a **paint knife** will decrease the layer of a targeted block if it has layer properties.
+- With a **paint knife** will decrease the layer of a targeted block if it has layer
+  properties. On compatible layered blocks that have offset_toggle (e.g. plants), 
+  lowering past layer 1 enables the offset and resumes at layer 8. Lowering stops at layer
+  1 with the offset enabled.
+  Raising past layer 8 with the offset enabled returns to layer 1 and turns
+  the offset off.
 - With a **paint knife** on a layer-1 block will remove it when paint knife deletion is enabled.
 
 ### Secondary click:
@@ -25,7 +30,31 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 ### Hold "Left Ctrl":
 
 - With a **paintbrush** while selecting a material to select in strict mode. All painted blocks will be an exact copy.
+- With a **paintbrush** while scrolling to change its radius.
 - With a **paint knife** will change layers for a block adjacent to the blockface targeted.
+- With a **paint knife** while scrolling to change its radius. Also `/pk size`.
+
+### Hold "Left Alt":
+
+- With a **paint knife** on a plant with offset_toggle property, **Alt + left-click**
+  flips `offset_toggle` on the clicked block at its current layer.
+
+### Hold "X":
+
+- With a **paint knife** on a plant with height property, left click down one height, 
+  or right-click to step up. Height wraps through the block's allowed values. 
+  Rebind **Paint Knife: Edit height** in Controls. 
+  The `paintknifeHeightProperties` setting accepts comma-separated property names and 
+  defaults to `height`.
+
+### Hold "Z/Y":
+- With a **paint knife** and left-click to step backward, or right-click to step
+  forward, through the clicked block's allowed `shape` or `random` values.
+  The cycle wraps at both ends and supports named shapes such as `inner_left`.
+- If the block has no cyclable `shape`, the same shortcut switches its `random`
+  property between `1` and `2`, provided the block supports both values.
+  This means it ignores 0 or 3!
+- Rebind **Paint Knife: Edit shape / variant** in Minecraft's Controls menu.
 
 ### Paint knife commands
 
@@ -34,6 +63,23 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 - `paintknife delete` or `pk delete` toggles layer-1 block deletion.
 - `paintknife append` or `pk append` toggles appending layer-1 slabs from full blocks.
 - `paintknife fullblocks` or `pk fullblocks` cycles full-block promotion mode between `ALL`, `PARTIAL`, and `NONE` (default `PARTIAL`); `paintknife fullblocks <all|partial|none>` or `pk fullblocks <all|partial|none>` sets it directly.
+- `/pk step <amount>` sets how many layer steps each Paint Knife click attempts.
+    For example, `/pk step 3` lowers by three steps on left-click and raises by
+    three on right-click. The command accepts `1–16` and **saves the value across
+    restarts**. 
+- Use `/pk step` to display it or `/pk step 1` to reset it.
+- Layer steps follow the offset rollover and stop at the last reachable state
+  when the block runs out of layers.
+- `/pk size <amount>` sets the area for lowering layers with plain left-click.
+  Equivalent to the Ctrl+Scroll on the Paintbrush.
+  Sizes range from `1` to `5`. Size `1` edits a single block. Larger sizes use
+  a sphere with radius `size - 1` around the clicked block.
+- For example, `/pk size 2` with `/pk step 3` lowers each eligible layered block
+  within one block of the target by up to three steps. Area edits respect offset
+  rollover, the foliage filter, and the Paint Knife deletion setting. Blocks
+  without a layer property are skipped.
+- Use `/pk size` to see the saved size or `/pk size 1` to return to single-block
+  lowering. Right-click and modifier shortcuts edit one block at a time.
 
 ### Paintbrush filtering
 

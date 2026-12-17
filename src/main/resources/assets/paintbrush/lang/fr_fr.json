@@ -24,11 +24,15 @@
   "paintbrush.setting.foliage_filtering": "Filtrage de la verdure",
   "paintbrush.setting.paintknife_append": "Couteau à peindre - concaténation",
   "paintbrush.setting.paintknife_debug": "Debug couteau à peindre",
+  "paintbrush.setting.paintknife_step": "Pas de couche",
   "paintbrush.setting.paintknife_deletion": "Couteau à peindre - suppression de blocks",
   "paintbrush.setting.paintknife_fullblocks": "Couteau à peindre - blocks entiers",
   "paintbrush.settings.disabled": "%s désactivé",
   "paintbrush.settings.enabled": "%s activé",
   "paintbrush.settings.value": "%s %s",
   "key.paintbrush.filter_foliage": "Activer le filtrage de la verdure",
-  "category.paintbrush": "Pinceau"
+  "category.paintbrush": "Pinceau",
+  "key.paintbrush.edit_height": "Couteau à peindre: Modifier la hauteur",
+  "key.paintbrush.edit_shape": "Couteau à peindre: Modifier la forme/aléatoire",
+  "paintbrush.setting.paintknife_size": "Taille de la zone de découpe"
 }

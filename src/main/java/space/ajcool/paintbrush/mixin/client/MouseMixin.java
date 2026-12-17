@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import space.ajcool.paintbrush.Paintbrush;
 import space.ajcool.paintbrush.PaintbrushNaming;
 import space.ajcool.paintbrush.compat.PaintbrushCompat;
+import space.ajcool.paintbrush.config.PaintbrushConfig;
 
 /**
  * Intercepts mouse wheel input before vanilla hotbar scrolling so Ctrl+scroll can resize the held paintbrush.
@@ -51,6 +52,23 @@ public class MouseMixin
         if (PaintbrushCompat.axiomEditorActive()) return;
 
         var itemStack = player.getInventory().getMainHandStack();
+        // Resize the Paint Knife using the same setting as /pk size.
+        if (itemStack.isOf(Paintbrush.PAINT_KNIFE_ITEM)) {
+            int step = vertical > 0 ? 1 : -1;
+            int size = Math.max(1, Math.min(
+                    PaintbrushConfig.MAX_PAINTKNIFE_SIZE,
+                    PaintbrushConfig.PAINTKNIFE_SIZE + step
+            ));
+
+            if (size != PaintbrushConfig.PAINTKNIFE_SIZE) {
+                PaintbrushConfig.PAINTKNIFE_SIZE = size;
+                PaintbrushConfig.save();
+            }
+
+            client.inGameHud.heldItemTooltipFade = 40;
+            ci.cancel();
+            return;
+        }
         if (!itemStack.isOf(Paintbrush.PAINTBRUSH_ITEM)) return;
 
         var paintNbt = itemStack.getOrCreateSubNbt("paintbrush");
