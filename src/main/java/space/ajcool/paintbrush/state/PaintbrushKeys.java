@@ -14,7 +14,7 @@ import space.ajcool.paintbrush.config.PaintbrushConfig;
 /**
  * Manages keybindings for the Paintbrush mod.
  * Registers the filter foliage toggle key (default: N) and its event handler,
- * plus the Paint Knife height modifier (default: X).
+ * plus the Paint Knife height modifier (default: X) and shape/variant modifier (default: Y).
  */
 @Environment(EnvType.CLIENT)
 public final class PaintbrushKeys {
@@ -24,6 +24,9 @@ public final class PaintbrushKeys {
 
     /** Rebindable modifier for stepping block height while clicking with the Paint Knife. */
     private static KeyMapping editHeight;
+
+    /** Rebindable modifier for stepping block shape/random while clicking with the Paint Knife. */
+    private static KeyMapping editShape;
 
     /**
      * Private constructor to prevent instantiation.
@@ -52,6 +55,13 @@ public final class PaintbrushKeys {
                 category
         ));
 
+        editShape = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.paintbrush.edit_shape",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_Y,
+                category
+        ));
+
         ClientTickEvents.END_CLIENT_TICK.register(_ ->
         {
             while (filterFoliage.consumeClick()) {
@@ -64,5 +74,10 @@ public final class PaintbrushKeys {
     /** Returns whether the player is holding the Paint Knife height modifier. */
     public static boolean isEditHeightHeld() {
         return editHeight != null && editHeight.isDown();
+    }
+
+    /** Returns whether the player is holding the Paint Knife shape/variant modifier. */
+    public static boolean isEditShapeHeld() {
+        return editShape != null && editShape.isDown();
     }
 }

@@ -61,6 +61,7 @@ public class PaintKnifeItem extends Item {
      * When Ctrl is held on a right-click, targets the adjacent block in the given direction.
      * Holding the Edit Height binding (X by default) steps through the clicked block's height values.
      * Alt + left-click flips the offset at the current layer.
+     * Holding the Edit Shape / Variant binding (Y by default) steps the clicked block's shape or random variant.
      *
      * @param player    the player performing the action
      * @param pos       the block position to modify
@@ -71,8 +72,9 @@ public class PaintKnifeItem extends Item {
      */
     public static LayerChangeResult changeBlockLayer(Player player, BlockPos pos, Direction direction, int delta) {
         boolean editHeight = delta != 0 && PaintbrushKeys.isEditHeightHeld();
+        boolean editShape = delta != 0 && !editHeight && PaintbrushKeys.isEditShapeHeld();
 
-        if (!editHeight) {
+        if (!editHeight && !editShape) {
             if (delta < 0 && isAltDown()) {
                 delta = 0;
             } else if (delta > 0 && isControlDown()) {
@@ -82,9 +84,14 @@ public class PaintKnifeItem extends Item {
 
         var world = player.level();
         var blockState = world.getBlockState(pos);
-        var change = editHeight
-                ? cycleHeight(blockState, pos, delta)
-                : resolveLayerChange(world, blockState, pos, direction, delta);
+        LayerChange change;
+        if (editHeight) {
+            change = cycleHeight(blockState, pos, delta);
+        } else if (editShape) {
+            change = cycleShapeOrRandom(blockState, pos, delta);
+        } else {
+            change = resolveLayerChange(world, blockState, pos, direction, delta);
+        }
 
         if (change == null) {
             return LayerChangeResult.noTarget(pos, null);
@@ -127,6 +134,39 @@ public class PaintKnifeItem extends Item {
         }
 
         return null;
+    }
+
+    /**
+     * Steps through the block's allowed shape values in the click direction.
+     * If the block has no cyclable shape, switches its integer random property
+     * between 1 and 2 when both values are supported. From any other value,
+     * a backward step selects 2 and a forward step selects 1; 0 and 3 are never produced.
+     *
+     * @param state the clicked block's current state
+     * @param pos   the clicked block position
+     * @param delta the click direction, negative for left-click and positive for right-click
+     * @return the proposed change, or null if neither property can be edited
+     */
+    private static LayerChange cycleShapeOrRandom(BlockState state, BlockPos pos, int delta) {
+        var stateDefinition = state.getBlock().getStateDefinition();
+        var shape = stateDefinition.getProperty("shape");
+
+        if (shape != null && shape.getPossibleValues().size() > 1) {
+            return new LayerChange(pos, stepProperty(state, shape, delta));
+        }
+
+        var random = asIntProperty(stateDefinition.getProperty("random"));
+        if (random == null || !random.getPossibleValues().contains(1) || !random.getPossibleValues().contains(2)) {
+            return null;
+        }
+
+        int nextVariant = switch (state.getValue(random)) {
+            case 1 -> 2;
+            case 2 -> 1;
+            default -> delta < 0 ? 2 : 1;
+        };
+
+        return new LayerChange(pos, state.setValue(random, nextVariant));
     }
 
     /**
