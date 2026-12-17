@@ -25,6 +25,7 @@
   "paintbrush.setting.paintknife_append": "Couteau à peindre - concaténation",
   "paintbrush.setting.paintknife_debug": "Debug couteau à peindre",
   "paintbrush.setting.paintknife_step": "Pas de couche",
+  "paintbrush.setting.paintknife_size": "Taille de la zone de découpe",
   "paintbrush.setting.paintknife_deletion": "Couteau à peindre - suppression de blocks",
   "paintbrush.setting.paintknife_fullblocks": "Couteau à peindre - blocks entiers",
   "paintbrush.settings.disabled": "%s désactivé",

@@ -97,6 +97,7 @@ public class PaintbrushClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("paintknife")
                     .executes(this::givePaintKnife)
                     .then(paintKnifeStepCommand())
+                    .then(paintKnifeSizeCommand())
                     .then(ClientCommands.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommands.literal("delete")
@@ -118,6 +119,7 @@ public class PaintbrushClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("pk")
                     .executes(this::givePaintKnife)
                     .then(paintKnifeStepCommand())
+                    .then(paintKnifeSizeCommand())
                     .then(ClientCommands.literal("toggle")
                             .executes(this::togglePaintKnifeOperations))
                     .then(ClientCommands.literal("delete")
@@ -437,6 +439,7 @@ public class PaintbrushClient implements ClientModInitializer {
         sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_fullblocks"), PaintbrushConfig.PAINTKNIFE_FULL_BLOCKS.name());
         sendToggleMessage(player, settingLabel("paintbrush.setting.paintknife_debug"), PaintbrushConfig.PAINTKNIFE_DEBUG);
         sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_step"), String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
+        sendValueMessage(player, settingLabel("paintbrush.setting.paintknife_size"), String.valueOf(PaintbrushConfig.PAINTKNIFE_SIZE));
     }
 
     /**
@@ -520,6 +523,37 @@ public class PaintbrushClient implements ClientModInitializer {
         sendValueMessage(context.getSource().getPlayer(),
                 settingLabel("paintbrush.setting.paintknife_step"),
                 String.valueOf(PaintbrushConfig.PAINTKNIFE_LAYER_STEP));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * Builds the {@code size} subcommand that reads or sets the Paint Knife area size.
+     * The value is saved in the client config and shared with Ctrl+scroll.
+     *
+     * @return the size subcommand node
+     */
+    private LiteralArgumentBuilder<FabricClientCommandSource> paintKnifeSizeCommand() {
+        return ClientCommands.literal("size")
+                .executes(this::showPaintKnifeSize)
+                .then(ClientCommands.argument("amount", IntegerArgumentType.integer(1, PaintbrushConfig.MAX_PAINTKNIFE_SIZE))
+                        .executes(context -> {
+                            PaintbrushConfig.PAINTKNIFE_SIZE = IntegerArgumentType.getInteger(context, "amount");
+                            PaintbrushConfig.save();
+                            return showPaintKnifeSize(context);
+                        }));
+    }
+
+    /**
+     * Shows the current Paint Knife area size to the player.
+     *
+     * @param context the command context
+     * @return 1 if successful
+     */
+    @SuppressWarnings("SameReturnValue")
+    private int showPaintKnifeSize(CommandContext<FabricClientCommandSource> context) {
+        sendValueMessage(context.getSource().getPlayer(),
+                settingLabel("paintbrush.setting.paintknife_size"),
+                String.valueOf(PaintbrushConfig.PAINTKNIFE_SIZE));
         return Command.SINGLE_SUCCESS;
     }
 

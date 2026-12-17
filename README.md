@@ -30,7 +30,9 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 ### Hold "Left Ctrl":
 
 - With a **paintbrush** while selecting a material to select in strict mode. All painted blocks will be an exact copy.
+- With a **paintbrush** while scrolling to change its radius.
 - With a **paint knife** will change layers for a block adjacent to the blockface targeted.
+- With a **paint knife** while scrolling to change its radius. Also `/pk size`.
 
 ### Hold "Left Alt":
 
@@ -69,6 +71,16 @@ Conquest Reforged Paintbrush adds a creative paintbrush that allows the user to 
 - Use `/pk step` to display it or `/pk step 1` to reset it.
 - Layer steps follow the offset rollover and stop at the last reachable state
   when the block runs out of layers.
+- `/pk size <amount>` sets the area for lowering layers with plain left-click.
+  Equivalent to the Ctrl+Scroll on the Paintbrush.
+  Sizes range from `1` to `5`. Size `1` edits a single block. Larger sizes use
+  a sphere with radius `size - 1` around the clicked block.
+- For example, `/pk size 2` with `/pk step 3` lowers each eligible layered block
+  within one block of the target by up to three steps. Area edits respect offset
+  rollover, the foliage filter, and the Paint Knife deletion setting. Blocks
+  without a layer property are skipped.
+- Use `/pk size` to see the saved size or `/pk size 1` to return to single-block
+  lowering. Right-click and modifier shortcuts edit one block at a time.
 
 ### Paintbrush filtering
 

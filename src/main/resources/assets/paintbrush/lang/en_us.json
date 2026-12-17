@@ -25,6 +25,7 @@
   "paintbrush.setting.paintknife_append": "Paintknife block append",
   "paintbrush.setting.paintknife_debug": "Paintknife debug",
   "paintbrush.setting.paintknife_step": "Layer step",
+  "paintbrush.setting.paintknife_size": "Layer area size",
   "paintbrush.setting.paintknife_deletion": "Paintknife block deletion",
   "paintbrush.setting.paintknife_fullblocks": "Paintknife full blocks",
   "paintbrush.settings.disabled": "%s disabled",

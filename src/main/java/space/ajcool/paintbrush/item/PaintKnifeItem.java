@@ -5,18 +5,23 @@ import com.conquestrefabricated.core.item.family.Family;
 import com.conquestrefabricated.core.item.family.FamilyRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.datafixers.util.Pair;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -62,6 +67,8 @@ public class PaintKnifeItem extends Item {
      * Holding the Edit Height binding (X by default) steps through the clicked block's height values.
      * Alt + left-click flips the offset at the current layer.
      * Holding the Edit Shape / Variant binding (Y by default) steps the clicked block's shape or random variant.
+     * With an area size above 1, plain layer clicks edit every layered block in the sphere
+     * (Ctrl + right-click still targets the single adjacent block).
      *
      * @param player    the player performing the action
      * @param pos       the block position to modify
@@ -83,6 +90,13 @@ public class PaintKnifeItem extends Item {
         }
 
         var world = player.level();
+
+        if (delta != 0 && !editHeight && !editShape
+                && PaintbrushConfig.PAINTKNIFE_SIZE > 1
+                && (delta < 0 || !isControlDown())) {
+            return changeLayerArea(player, world, pos, direction, delta);
+        }
+
         var blockState = world.getBlockState(pos);
         LayerChange change;
         if (editHeight) {
@@ -108,10 +122,72 @@ public class PaintKnifeItem extends Item {
             return LayerChangeResult.outOfBounds(resolvedPos, resolvedState);
         }
 
-        ClientPlayNetworking.send(new Paintbrush.SetBlockPayload(List.of(Pair.of(resolvedPos, NbtUtils.writeBlockState(resolvedState)))));
+        return sendLayerChanges(player, List.of(change));
+    }
 
+    /**
+     * Displays the client's current area size beside the Paint Knife name.
+     *
+     * @param stack the paint knife item stack
+     * @return the item name with the area size suffix
+     */
+    @Override
+    @Environment(EnvType.CLIENT)
+    public @NonNull Component getName(@NonNull ItemStack stack) {
+        return super.getName(stack).copy().append(" (" + PaintbrushConfig.PAINTKNIFE_SIZE + ")");
+    }
+
+    /**
+     * Applies the layer edit to each eligible layered block inside the sphere around {@code center},
+     * each resolved from its own current state. Blocks without a layer property, filtered blocks and
+     * changes that would move to another position (appends) are skipped.
+     *
+     * @param player    the player performing the action
+     * @param world     the world containing the blocks
+     * @param center    the clicked block position
+     * @param direction the clicked face
+     * @param delta     the click direction: -1 for left-click, 1 for right-click
+     * @return the outcome of the batched change
+     */
+    private static LayerChangeResult changeLayerArea(Player player, Level world, BlockPos center, Direction direction, int delta) {
+        var changes = new ArrayList<LayerChange>();
+
+        for (var pos : PaintbrushVolume.collect(world, center, PaintbrushConfig.PAINTKNIFE_SIZE)) {
+            if (!PaintbrushVolume.isPaintable(world, pos)) continue;
+
+            var state = world.getBlockState(pos);
+            if (getLayerProperty(state) == null) continue;
+
+            var change = resolveLayerSteps(world, state, pos, direction, delta);
+            if (change != null && change.pos().equals(pos) && !change.state().equals(state)) {
+                changes.add(change);
+            }
+        }
+
+        return changes.isEmpty()
+                ? LayerChangeResult.noTarget(center, null)
+                : sendLayerChanges(player, changes);
+    }
+
+    /**
+     * Sends a non-empty batch of changes as one set-block packet, so the server applies it as a
+     * single WorldEdit operation.
+     *
+     * @param player  the player performing the action
+     * @param changes the changes to send
+     * @return a SENT result for the first change
+     */
+    private static LayerChangeResult sendLayerChanges(Player player, List<LayerChange> changes) {
+        var blocks = new ArrayList<Pair<BlockPos, CompoundTag>>(changes.size());
+        for (var change : changes) {
+            blocks.add(Pair.of(change.pos(), NbtUtils.writeBlockState(change.state())));
+        }
+
+        ClientPlayNetworking.send(new Paintbrush.SetBlockPayload(blocks));
         player.playSound(SoundEvents.AXE_STRIP, .5F, 1.0F);
-        return LayerChangeResult.sent(resolvedPos, resolvedState);
+
+        var first = changes.getFirst();
+        return LayerChangeResult.sent(first.pos(), first.state());
     }
 
     /**

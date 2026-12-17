@@ -19,9 +19,11 @@ import space.ajcool.paintbrush.Paintbrush;
 import space.ajcool.paintbrush.PaintbrushData;
 import space.ajcool.paintbrush.PaintbrushNaming;
 import space.ajcool.paintbrush.compat.PaintbrushCompat;
+import space.ajcool.paintbrush.config.PaintbrushConfig;
 
 /**
- * Intercepts mouse wheel input before vanilla hotbar scrolling so Ctrl+scroll can resize the held paintbrush.
+ * Intercepts mouse wheel input before vanilla hotbar scrolling so Ctrl+scroll can resize the held paintbrush
+ * or the Paint Knife area size.
  * The priority is intentionally higher than Axiom's default mixin priority so this narrowly scoped handler runs first.
  */
 @Environment(EnvType.CLIENT)
@@ -29,7 +31,7 @@ import space.ajcool.paintbrush.compat.PaintbrushCompat;
 public class MouseMixin
 {
     /**
-     * Handles Ctrl+vertical scroll while a paintbrush is held in the main hand.
+     * Handles Ctrl+vertical scroll while a paintbrush or paint knife is held in the main hand.
      * All other scroll input is allowed to continue to vanilla and other mods.
      *
      * @param handle     the GLFW window handle that received the scroll event
@@ -51,6 +53,22 @@ public class MouseMixin
         if (PaintbrushCompat.axiomEditorActive()) return;
 
         var itemStack = player.getInventory().getSelectedItem();
+
+        // The Paint Knife size is a client setting shared with /pk size, not item data
+        if (itemStack.is(Paintbrush.PAINT_KNIFE_ITEM)) {
+            int knifeSize = (int) (PaintbrushConfig.PAINTKNIFE_SIZE + Math.signum(yoffset));
+            knifeSize = Math.max(1, Math.min(PaintbrushConfig.MAX_PAINTKNIFE_SIZE, knifeSize));
+
+            if (knifeSize != PaintbrushConfig.PAINTKNIFE_SIZE) {
+                PaintbrushConfig.PAINTKNIFE_SIZE = knifeSize;
+                PaintbrushConfig.save();
+            }
+
+            client.gui.toolHighlightTimer = 40;
+            ci.cancel();
+            return;
+        }
+
         if (!itemStack.is(Paintbrush.PAINTBRUSH_ITEM)) return;
 
         var paintNbt = PaintbrushData.read(itemStack);
