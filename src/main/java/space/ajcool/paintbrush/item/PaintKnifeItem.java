@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -31,7 +32,10 @@ import net.minecraft.world.phys.shapes.Shapes;
 import org.jspecify.annotations.NonNull;
 import space.ajcool.paintbrush.Paintbrush;
 import space.ajcool.paintbrush.config.PaintbrushConfig;
+import space.ajcool.paintbrush.state.PaintbrushKeys;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -53,21 +57,34 @@ public class PaintKnifeItem extends Item {
     /**
      * Changes the layer property of a block at the given position.
      * Supports incrementing/decrementing layer values, swapping to family roots, appending layers, or deleting blocks.
-     * When Ctrl is held, targets the adjacent block in the given direction.
+     * Incrementing/decrementing layer values wraps with offset_toggle when the limit is reached, if possible.
+     * When Ctrl is held on a right-click, targets the adjacent block in the given direction.
+     * Holding the Edit Height binding (X by default) steps through the clicked block's height values.
+     * Alt + left-click flips the offset at the current layer.
      *
      * @param player    the player performing the action
      * @param pos       the block position to modify
      * @param direction the direction clicked, used for appending/deleting and Ctrl-offset
-     * @param delta     the change amount: 1 to increment, -1 to decrement, 0 for special operations
+     * @param delta     the click direction: -1 for left-click, 1 for right-click.
+     *                  A delta of 0 requests an offset toggle.
+     * @return the outcome of the requested block state change
      */
     public static LayerChangeResult changeBlockLayer(Player player, BlockPos pos, Direction direction, int delta) {
-        if (isControlDown()) {
-            pos = pos.relative(direction);
+        boolean editHeight = delta != 0 && PaintbrushKeys.isEditHeightHeld();
+
+        if (!editHeight) {
+            if (delta < 0 && isAltDown()) {
+                delta = 0;
+            } else if (delta > 0 && isControlDown()) {
+                pos = pos.relative(direction);
+            }
         }
 
         var world = player.level();
         var blockState = world.getBlockState(pos);
-        var change = resolveLayerChange(world, blockState, pos, direction, delta);
+        var change = editHeight
+                ? cycleHeight(blockState, pos, delta)
+                : resolveLayerChange(world, blockState, pos, direction, delta);
 
         if (change == null) {
             return LayerChangeResult.noTarget(pos, null);
@@ -91,8 +108,53 @@ public class PaintKnifeItem extends Item {
     }
 
     /**
+     * Steps the first configured height property that exists on this block and
+     * has more than one allowed value. Property names are checked in config order.
+     *
+     * @param state the clicked block's current state
+     * @param pos   the clicked block position
+     * @param delta the click direction, negative for left-click and positive for right-click
+     * @return the proposed change, or null when the clicked block has no matching property
+     */
+    private static LayerChange cycleHeight(BlockState state, BlockPos pos, int delta) {
+        var stateDefinition = state.getBlock().getStateDefinition();
+
+        for (var name : PaintbrushConfig.PAINTKNIFE_HEIGHT_PROPERTIES.split(",")) {
+            var property = stateDefinition.getProperty(name.trim());
+            if (property != null && property.getPossibleValues().size() > 1) {
+                return new LayerChange(pos, stepProperty(state, property, delta));
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Steps through the property's allowed values, wrapping at either end.
+     * Integer properties use ascending numeric order; other property types use the
+     * order supplied by the property. All other block properties are preserved.
+     *
+     * @param state    the block state to modify
+     * @param property the property to step
+     * @param delta    the step direction, only its sign is used
+     * @return the block state with the stepped property value
+     */
+    private static <T extends Comparable<T>> BlockState stepProperty(BlockState state, Property<T> property, int delta) {
+        var values = new ArrayList<>(property.getPossibleValues());
+
+        if (property instanceof IntegerProperty) {
+            values.sort(Comparator.naturalOrder());
+        }
+
+        int currentIndex = values.indexOf(state.getValue(property));
+        int nextIndex = Math.floorMod(currentIndex + Integer.signum(delta), values.size());
+        return state.setValue(property, values.get(nextIndex));
+    }
+
+    /**
      * Resolves what layer change should be applied to the block at the given position.
      * Handles conversion between layered and full blocks, and respects configuration settings.
+     * Includes offset_toggle rollover at layer limits.
      *
      * @param world     the world containing the block
      * @param state     the current block state
@@ -104,8 +166,37 @@ public class PaintKnifeItem extends Item {
     private static LayerChange resolveLayerChange(Level world, BlockState state, BlockPos pos, Direction direction, int delta) {
         var layerProp = getLayerProperty(state);
 
+        // Direct offset toggle (Alt + left-click), handled before any layer edit
+        if (delta == 0) {
+            if (state.getBlock().getStateDefinition().getProperty("offset_toggle") instanceof BooleanProperty offsetToggle) {
+                return new LayerChange(pos, state.setValue(offsetToggle, !state.getValue(offsetToggle)));
+            }
+
+            return null;
+        }
+
         if (layerProp != null) {
             int value = state.getValue(layerProp);
+
+            // Layer rollover: 1 <-> 8 on blocks that also carry offset_toggle
+            if (!layerProp.getName().equals("level")
+                    && layerProp.getPossibleValues().contains(1)
+                    && layerProp.getPossibleValues().contains(8)
+                    && state.getBlock().getStateDefinition().getProperty("offset_toggle") instanceof BooleanProperty offsetToggle) {
+                boolean offsetEnabled = state.getValue(offsetToggle);
+
+                if (delta < 0 && value == 1) {
+                    if (offsetEnabled) {
+                        return null;
+                    }
+
+                    return new LayerChange(pos, state.setValue(offsetToggle, true).setValue(layerProp, 8));
+                }
+
+                if (delta > 0 && value == 8 && offsetEnabled) {
+                    return new LayerChange(pos, state.setValue(offsetToggle, false).setValue(layerProp, 1));
+                }
+            }
 
             if (delta > 0
                     && value >= maxValue(layerProp)
@@ -144,8 +235,6 @@ public class PaintKnifeItem extends Item {
         if (delta > 0) {
             return appendLayerBlock(world, state, family, pos, direction);
         }
-
-        if (delta == 0) return null;
 
         var newState = buildLayerState(family, direction, -1);
         return newState == null ? null : new LayerChange(pos, newState);
@@ -445,6 +534,12 @@ public class PaintKnifeItem extends Item {
         var window = Minecraft.getInstance().getWindow();
         return InputConstants.isKeyDown(window, InputConstants.KEY_LCONTROL)
                 || InputConstants.isKeyDown(window, InputConstants.KEY_RCONTROL);
+    }
+
+    private static boolean isAltDown() {
+        var window = Minecraft.getInstance().getWindow();
+        return InputConstants.isKeyDown(window, InputConstants.KEY_LALT)
+                || InputConstants.isKeyDown(window, InputConstants.KEY_RALT);
     }
 
     /**

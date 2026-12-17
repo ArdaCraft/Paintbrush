@@ -13,13 +13,17 @@ import space.ajcool.paintbrush.config.PaintbrushConfig;
 
 /**
  * Manages keybindings for the Paintbrush mod.
- * Registers the filter foliage toggle key (default: N) and its event handler.
+ * Registers the filter foliage toggle key (default: N) and its event handler,
+ * plus the Paint Knife height modifier (default: X).
  */
 @Environment(EnvType.CLIENT)
 public final class PaintbrushKeys {
 
     /** Keybinding for toggling foliage filtering. */
     private static KeyMapping filterFoliage;
+
+    /** Rebindable modifier for stepping block height while clicking with the Paint Knife. */
+    private static KeyMapping editHeight;
 
     /**
      * Private constructor to prevent instantiation.
@@ -32,11 +36,20 @@ public final class PaintbrushKeys {
      * The filter foliage key defaults to N and toggles FILTER_FOLIAGE config.
      */
     public static void register() {
+        var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Paintbrush.ModID, "paintbrush"));
+
         filterFoliage = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.paintbrush.filter_foliage",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_N,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Paintbrush.ModID, "paintbrush"))
+                category
+        ));
+
+        editHeight = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.paintbrush.edit_height",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_X,
+                category
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(_ ->
@@ -46,5 +59,10 @@ public final class PaintbrushKeys {
                 PaintbrushConfig.save();
             }
         });
+    }
+
+    /** Returns whether the player is holding the Paint Knife height modifier. */
+    public static boolean isEditHeightHeld() {
+        return editHeight != null && editHeight.isDown();
     }
 }
